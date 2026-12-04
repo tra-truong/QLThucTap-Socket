@@ -11,7 +11,7 @@ import java.util.concurrent.ExecutionException;
 
 final class ClassRosterWindow extends JDialog {
     private static final String STUDYING = "DANG_HOC";
-    private final AcademicCatalogApi api;
+    private final SocketCatalogBridge api;
     private final String token;
     private final long classId;
     private final boolean canEdit;
@@ -34,7 +34,7 @@ final class ClassRosterWindow extends JDialog {
     private final JButton changeStatus = new JButton("Rút sinh viên");
     private List<JsonNode> enrollments = List.of();
 
-    ClassRosterWindow(Window owner, AcademicCatalogApi api, String token, JsonNode courseClass, boolean canEdit) {
+    ClassRosterWindow(Window owner, SocketCatalogBridge api, String token, JsonNode courseClass, boolean canEdit) {
         super(owner, "Danh sách sinh viên lớp học phần", ModalityType.APPLICATION_MODAL);
         this.api = api;
         this.token = token;

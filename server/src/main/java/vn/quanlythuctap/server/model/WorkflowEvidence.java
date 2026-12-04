@@ -5,11 +5,11 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.*;
-import org.springframework.stereotype.Service;
+
 import vn.quanlythuctap.api.BusinessException;
 
 /** Immutable files are separate from user-controlled filenames; metadata belongs to the locked aggregate. */
-@Service
+
 public final class WorkflowEvidence {
     public record Asset(String id,String filename,String sha256,long size,String category,int version,long uploadedBy,String at){}
     private static final ObjectMapper JSON=new ObjectMapper();

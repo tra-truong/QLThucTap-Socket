@@ -1,7 +1,6 @@
 plugins { id 'application' }
 dependencies {
     implementation project(':common')
-    implementation 'com.fasterxml.jackson.core:jackson-databind:2.19.4'
     testImplementation(project(':server')) { transitive = false }
     testRuntimeOnly 'org.mindrot:jbcrypt:0.4'
 }
@@ -25,8 +24,8 @@ tasks.register('nhapDiemUiSmoke', JavaExec) {
     mainClass = 'vn.quanlythuctap.client.GradeClientSmoke'
 }
 
-tasks.register('workflowUiSmoke', JavaExec) {
+tasks.register('clientUiSmoke', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.client.WorkflowWindowSmoke'
+    mainClass = 'vn.quanlythuctap.client.ClientUiSmoke'
 }

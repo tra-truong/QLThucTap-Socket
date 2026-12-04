@@ -30,13 +30,13 @@ import vn.quanlythuctap.api.InternshipRemote.Session;
 final class AcademicCatalogWindow extends JDialog {
     private static final String ACTIVE = "HOAT_DONG";
     private static final String INACTIVE = "NGUNG_HOAT_DONG";
-    private final AcademicCatalogApi api;
+    private final SocketCatalogBridge api;
     private final String token;
     private final boolean canEdit;
     private final JTabbedPane tabs = new JTabbedPane();
     private final List<CatalogTab> catalogTabs = new ArrayList<>();
 
-    AcademicCatalogWindow(Frame owner, AcademicCatalogApi api, Session session) {
+    AcademicCatalogWindow(Frame owner, SocketCatalogBridge api, Session session) {
         super(owner, "Danh mục học vụ", ModalityType.APPLICATION_MODAL);
         this.api = api;
         token = session.token();

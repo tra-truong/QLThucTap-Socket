@@ -14,7 +14,7 @@ import java.util.concurrent.ExecutionException;
 
 final class CourseClassWindow extends JDialog {
     private static final String ACTIVE = "HOAT_DONG";
-    private final AcademicCatalogApi api;
+    private final SocketCatalogBridge api;
     private final String token;
     private final boolean canEdit;
     private final JTextField semesterFilter = new JTextField(5);
@@ -42,7 +42,7 @@ final class CourseClassWindow extends JDialog {
     private List<JsonNode> courses = List.of();
     private List<JsonNode> teachers = List.of();
 
-    CourseClassWindow(Frame owner, AcademicCatalogApi api, Session session) {
+    CourseClassWindow(Frame owner, SocketCatalogBridge api, Session session) {
         super(owner, "Quản lý lớp học phần", ModalityType.APPLICATION_MODAL);
         this.api = api;
         token = session.token();

@@ -3,13 +3,13 @@ package vn.quanlythuctap.server.model;
 import java.sql.SQLException;
 import java.time.*;
 import java.util.*;
-import org.springframework.stereotype.Service;
+
 import vn.quanlythuctap.api.BusinessException;
 import vn.quanlythuctap.server.model.WorkflowPipeline.*;
 import vn.quanlythuctap.server.model.WorkflowStore.*;
 import vn.quanlythuctap.server.theodoi.TrackingStore;
 
-@Service
+
 public final class WorkflowProcessService {
     public record Candidate(StudentSummary student,State process) {}
     public record Case(DossierItem dossier,long facultyId,String facultyName,String major,State process) {}

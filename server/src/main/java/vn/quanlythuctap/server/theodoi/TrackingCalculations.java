@@ -28,7 +28,9 @@ final class TrackingCalculations {
 
     /** No academic pass score is inferred: the school must configure its approved threshold. */
     static String conclusion(BigDecimal finalScore) throws vn.quanlythuctap.api.BusinessException {
-        return conclusion(finalScore,System.getenv("INTERNSHIP_PASS_THRESHOLD"));
+        String configured = System.getProperty("INTERNSHIP_PASS_THRESHOLD");
+        if (configured == null || configured.isBlank()) configured = System.getenv("INTERNSHIP_PASS_THRESHOLD");
+        return conclusion(finalScore, configured);
     }
     static String conclusion(BigDecimal finalScore,String configured) throws vn.quanlythuctap.api.BusinessException {
         if(configured==null||configured.isBlank())throw new vn.quanlythuctap.api.BusinessException("Chưa cấu hình ngưỡng đạt theo quy chế trường (INTERNSHIP_PASS_THRESHOLD).");

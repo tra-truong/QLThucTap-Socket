@@ -1,56 +1,16 @@
-plugins {
-    id 'org.springframework.boot'
-    id 'io.spring.dependency-management'
-}
+plugins { id 'application' }
 dependencies {
     implementation project(':common')
-    implementation 'org.springframework.boot:spring-boot-starter'
-    implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.mindrot:jbcrypt:0.4'
-    runtimeOnly 'com.mysql:mysql-connector-j'
+    runtimeOnly 'com.mysql:mysql-connector-j:9.5.0'
 }
-springBoot { mainClass = 'vn.quanlythuctap.server.ThucTapApplication' }
-tasks.register('rmiSmoke', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.RmiSmoke'
-    args '22899', '22900'
-}
+application { mainClass = 'vn.quanlythuctap.server.SocketServerMain' }
 
-tasks.register('apiSmoke', JavaExec) {
+tasks.register('socketSmoke', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.WorkflowApiSmoke'
-}
-
-tasks.register('trackingSmoke', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.theodoi.TrackingApiSmoke'
-}
-
-tasks.register('duyetCongBoSmoke', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.duyetcongbo.DuyetCongBoApiSmoke'
-}
-
-tasks.register('lopSmoke', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.LopApiSmoke'
-}
-
-tasks.register('lopHocPhanSmoke', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.LopHocPhanApiSmoke'
-}
-
-tasks.register('lopSinhVienSmoke', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.LopSinhVienApiSmoke'
+    mainClass = 'vn.quanlythuctap.server.SocketFullWorkflowSmoke'
+    args (project.findProperty('smokeMode') ?: 'demo')
 }
 
 tasks.register('passwordTool', JavaExec) {
@@ -59,7 +19,7 @@ tasks.register('passwordTool', JavaExec) {
     mainClass = 'vn.quanlythuctap.server.model.PasswordTool'
 }
 
-// Standalone TCP entry points for VB-01, VB-02 and VB-03 (no HTTP/RMI startup).
+// Standalone TCP entry points for VB-01, VB-02 and VB-03.
 tasks.register('vanbanServer', JavaExec) {
     dependsOn classes
     classpath = sourceSets.main.runtimeClasspath
@@ -76,30 +36,12 @@ tasks.register('nhapDiemServer', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'vn.quanlythuctap.server.GradeServerMain'
 }
-
 tasks.register('nhapDiemSmoke', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'vn.quanlythuctap.server.GradeSocketSmoke'
 }
 
-tasks.register('courseGradeSmoke', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.CourseGradeApiSmoke'
-}
-
-tasks.register('academicManagementSmoke', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.AcademicManagementSmoke'
-}
-tasks.register('workflowSlideSmoke', JavaExec) {
-    dependsOn testClasses
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.WorkflowSlideSmoke'
-    args (project.findProperty('smokeMode') ?: 'demo')
-}
 tasks.register('trackingPolicySmoke', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath

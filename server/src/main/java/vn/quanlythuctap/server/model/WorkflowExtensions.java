@@ -3,13 +3,13 @@ package vn.quanlythuctap.server.model;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
-import org.springframework.stereotype.Service;
+
 import vn.quanlythuctap.api.BusinessException;
 import vn.quanlythuctap.server.model.WorkflowPipeline.*;
 import vn.quanlythuctap.server.model.WorkflowStore.*;
 
 /** Explicit school decisions; changing assignments is never an implicit approval. */
-@Service
+
 public final class WorkflowExtensions {
     private final WorkflowStore store;
     private final WorkflowProcessService process;
