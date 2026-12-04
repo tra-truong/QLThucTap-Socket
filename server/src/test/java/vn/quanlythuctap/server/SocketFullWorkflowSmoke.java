@@ -367,7 +367,40 @@ public final class SocketFullWorkflowSmoke {
                         && new BigDecimal("100.00").compareTo(new BigDecimal(c1.path("passRate").asText())) == 0,
                         "TRA-03 thống kê qua TCP không khớp CUO-03 hoặc ngưỡng 5.0.");
 
-                System.out.printf("TONG KET: 10/10 BUOC + TRA-01..03 + CUO-03 PASS 100%% QUA TCP SOCKET | Goi chuoi: %d | Goi file: %d%n",
+                // ==================== KIỂM TRA ĐA LUỒNG (>= 3 CLIENT ĐỒNG THỜI) & KÍCH THƯỚC GÓI TIN ====================
+                var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+                try {
+                    var startGate = new java.util.concurrent.CountDownLatch(1);
+                    List<java.util.concurrent.Future<Boolean>> tasks = new ArrayList<>();
+                    for (String acc : List.of("demo_pdt", "demo_giaovu", "demo_bgh", "demo01")) {
+                        tasks.add(pool.submit(() -> {
+                            try (AppSocketClient c = login(port, acc)) {
+                                startGate.await();
+                                for (int k = 0; k < 5; k++) {
+                                    JsonNode me = c.call("AUTH_ME");
+                                    if (me.path("role").asText().isBlank()) return false;
+                                }
+                                return true;
+                            }
+                        }));
+                    }
+                    startGate.countDown();
+                    for (var f : tasks) check(f.get(15, java.util.concurrent.TimeUnit.SECONDS), "Kiểm thử 4 Client TCP đồng thời thất bại.");
+                } finally {
+                    pool.shutdownNow();
+                }
+
+                // Kiểm soát kích thước gói tin vượt giới hạn (> 12MB bị từ chối ở lớp giao thức)
+                boolean rejectedOversized = false;
+                try {
+                    pdt.uploadFile("EVIDENCE_UPLOAD", Map.of("resource", "ho-so", "id", d1, "category", "KHAC"),
+                            "qua-lon.bin", new byte[vn.quanlythuctap.api.SocketProtocol.MAX_FILE_BYTES + 1]);
+                } catch (java.io.IOException expected) {
+                    rejectedOversized = true;
+                }
+                check(rejectedOversized, "Không chặn gói tin tệp vượt quá giới hạn kích thước.");
+
+                System.out.printf("TONG KET: 10/10 BUOC + 4 CLIENT DONG THOI + TRA-01..03 + CUO-03 PASS 100%% QUA TCP SOCKET | Goi chuoi: %d | Goi file: %d%n",
                         server.textPacketCount(), server.filePacketCount());
             }
         }

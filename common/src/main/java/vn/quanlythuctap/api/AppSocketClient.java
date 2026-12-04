@@ -9,10 +9,11 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * TCP Socket Client thuần kết nối trực tiếp tới Server qua java.net.Socket.
- * Duy trì phiên TCP liên tục để Server giám sát kết nối và xử lý cả gói tin chuỗi lẫn gói tin tệp.
+ * TCP Socket Client thuần kết nối trực tiếp tới Server trung tâm qua java.net.Socket.
+ * Gắn requestId duy nhất cho từng yêu cầu và đối chiếu requestId trên phản hồi.
  */
 public final class AppSocketClient implements AutoCloseable {
     public record DownloadedFile(String fileName, String contentType, byte[] bytes) {}
@@ -111,24 +112,32 @@ public final class AppSocketClient implements AutoCloseable {
                                                         String fileName, byte[] fileBytes) throws IOException {
         boolean wasConnected = isConnected();
         connect();
+        String requestId = UUID.randomUUID().toString().substring(0, 8);
         try {
-            SocketProtocol.writeRequest(out, type, command, token, json, fileName, fileBytes);
-            return SocketProtocol.readResponse(in);
+            SocketProtocol.writeRequest(out, type, requestId, command, token, json, fileName, fileBytes);
+            return verifyRequestId(requestId, SocketProtocol.readResponse(in));
         } catch (IOException e) {
             closeQuietly();
             if (!wasConnected) throw e;
-            // Reconnect once if a persistent TCP socket timed out while idle
             connect();
-            SocketProtocol.writeRequest(out, type, command, token, json, fileName, fileBytes);
-            return SocketProtocol.readResponse(in);
+            SocketProtocol.writeRequest(out, type, requestId, command, token, json, fileName, fileBytes);
+            return verifyRequestId(requestId, SocketProtocol.readResponse(in));
         }
+    }
+
+    private static SocketProtocol.ResponsePacket verifyRequestId(String expected, SocketProtocol.ResponsePacket res)
+            throws IOException {
+        if (!expected.equals(res.requestId())) {
+            throw new IOException("Phản hồi TCP lệch requestId (mong đợi " + expected + ", nhận " + res.requestId() + ").");
+        }
+        return res;
     }
 
     @Override
     public synchronized void close() {
         if (isConnected()) {
             try {
-                SocketProtocol.writeRequest(out, SocketProtocol.REQ_BYE, "BYE", token, "", "", null);
+                SocketProtocol.writeRequest(out, SocketProtocol.REQ_BYE, "", "BYE", token, "", "", null);
             } catch (IOException ignored) {}
         }
         closeQuietly();

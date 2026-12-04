@@ -12,7 +12,7 @@ import javax.swing.table.DefaultTableModel;
 import vn.quanlythuctap.api.DocumentSocketClient;
 import vn.quanlythuctap.api.DocumentTypes.*;
 import vn.quanlythuctap.api.DocumentTypes.Event;
-import vn.quanlythuctap.api.InternshipRemote.*;
+import vn.quanlythuctap.api.AppTypes.*;
 
 /** Standalone Swing client for VB-01..03. All network work runs off the EDT. */
 public final class DocumentClientMain extends JFrame {

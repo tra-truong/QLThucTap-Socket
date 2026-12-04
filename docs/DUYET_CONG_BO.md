@@ -1,51 +1,29 @@
-# Phân hệ Duyệt và Công bố bảng điểm (`feature/duyet-cong-bo`)
+# Phân hệ Duyệt và Công bố bảng điểm qua TCP Socket (`TRA-01`, `TRA-02`, `TRA-03`)
 
-Phụ trách: **Trương Văn Trà** (`TRA-01`, `TRA-02`, `TRA-03`)
+Phụ trách: **Trương Văn Trà**
 
-## 1. Phạm vi và kiến trúc tách biệt
+## 1. Kiến trúc TCP Socket trung tâm (không dùng Spring / HTTP / Web)
 
-Toàn bộ mã nguồn của phân hệ nằm tách biệt hoàn toàn, không chỉnh sửa mã nguồn của các thành viên khác:
+- **CSDL MySQL**: `database/duyet_cong_bo.sql` (chỉ dùng `SELECT / INSERT / UPDATE`, không dùng `DELETE`; tạo 3 bảng `bang_diem_lop`, `ket_qua_hoc_phan`, `lich_su_bang_diem`).
+- **Xử lý nghiệp vụ trên Server**: gói `vn.quanlythuctap.server.duyetcongbo` (`GradeApprovalStore`, `GradeApprovalCalculations`, `DemoGradeApprovalStore`, `MysqlGradeApprovalStore`, `GradeApprovalStoreFactory`), được nối vào `ServerContext` và `SocketDispatcher` của **TCP Socket Server trung tâm** (`UnifiedSocketServer`).
+- **Giao diện Desktop Swing**: tab **Duyệt và công bố điểm** và **Thống kê điểm** trong `ModulePanels` / `DesktopClientFrame`, kết nối bằng `java.net.Socket` qua `AppSocketClient`.
 
-- **CSDL MySQL**: `database/duyet_cong_bo.sql` (chỉ dùng `SELECT / INSERT / UPDATE`, không dùng `DELETE`; tạo 3 bảng `bang_diem_lop`, `ket_qua_hoc_phan`, `lich_su_bang_diem` kèm dữ liệu mẫu cho lớp `CS101-2026-01`).
-- **Backend (Spring Boot)**: gói `vn.quanlythuctap.server.duyetcongbo`:
-  - `GradeApprovalStore` — hợp đồng lưu trữ & DTOs.
-  - `GradeApprovalCalculations` — kiểm tra cơ cấu trọng số (tổng = 100%), phân biệt ô trống (`null`) khác `0`, tính tổng điểm thang 10 (`8, 7, 6, 9` với `10/20/30/40` = `7.60`), thống kê có/không ngưỡng đạt.
-  - `DemoGradeApprovalStore` — kho dữ liệu demo kết nối trực tiếp với `CourseClassStore` và `ClassRosterStore` (`CUO-02`, `CUO-03`).
-  - `MysqlGradeApprovalStore` — kho dữ liệu MySQL dùng JDBC + transaction `FOR UPDATE`.
-  - `GradeApprovalConfig` — cấu hình Spring Bean tự động theo `internship.mode=demo|mysql`.
-  - `GradeApprovalController` — REST API dưới `/api/duyet-cong-bo/**`.
-- **Frontend độc lập**: `server/src/main/resources/static/duyetcongbo/` (`index.html`, `duyetcongbo.css`, `duyetcongbo.js`), mở tại:
-  - `http://localhost:8080/duyetcongbo/index.html`
-- **Kiểm thử tự động**: `server/src/test/java/vn/quanlythuctap/server/duyetcongbo/DuyetCongBoApiSmoke.java` (task Gradle `:server:duyetCongBoSmoke`).
+## 2. Danh sách lệnh TCP Socket (`SocketProtocol` — `QLT2` có `requestId`)
 
-## 2. Danh sách API
-
-| Nhóm | Method & Path | Quyền | Mô tả |
+| Nhóm | Lệnh TCP | Quyền | Mô tả |
 |---|---|---|---|
-| **TRA-01** | `GET /api/duyet-cong-bo/hang-cho` | PĐT, GV (chỉ lớp mình), Lãnh đạo | Danh sách bảng điểm theo trạng thái (`ALL`, `CHO_DUYET`, `DA_DUYET`, `DA_CONG_BO`, `TRA_LAI`), học kỳ, lớp |
-| **TRA-01** | `GET /api/duyet-cong-bo/bang-diem/{sheetId}` | PĐT, GV (chỉ lớp mình), Lãnh đạo | Chi tiết phiên bản bảng điểm (thành phần, điểm từng SV, lịch sử) |
-| **TRA-01** | `POST /api/duyet-cong-bo/bang-diem/gui-duyet` | `GIANG_VIEN_HUONG_DAN` (chỉ lớp phụ trách) | Gửi bảng điểm chờ duyệt / gửi lại phiên bản mới sau khi bị trả lại |
-| **TRA-01** | `POST /api/duyet-cong-bo/bang-diem/{sheetId}/duyet` | Chỉ `NHAN_VIEN_DAO_TAO`, `PHO_PHONG_DAO_TAO` | Duyệt bảng điểm đang `CHO_DUYET` -> `DA_DUYET` |
-| **TRA-01** | `POST /api/duyet-cong-bo/bang-diem/{sheetId}/tra-lai` | Chỉ `NHAN_VIEN_DAO_TAO`, `PHO_PHONG_DAO_TAO` | Trả lại bảng điểm đang `CHO_DUYET` -> `TRA_LAI` (**bắt buộc có `reason`**) |
-| **TRA-02** | `POST /api/duyet-cong-bo/bang-diem/{sheetId}/cong-bo` | Chỉ `NHAN_VIEN_DAO_TAO`, `PHO_PHONG_DAO_TAO` | Công bố bản đã `DA_DUYET` -> `DA_CONG_BO`, giữ nguyên phiên bản và ghi lịch sử |
-| **TRA-02** | `GET /api/duyet-cong-bo/bang-diem/{sheetId}/lich-su` | PĐT, GV (chỉ lớp mình), Lãnh đạo | Lịch sử thao tác của một phiên bản bảng điểm |
-| **TRA-02** | `GET /api/duyet-cong-bo/lop/{classId}/lich-su` | PĐT, GV (chỉ lớp mình), Lãnh đạo | Lịch sử tất cả phiên bản của một lớp học phần |
-| **TRA-02** | `GET /api/duyet-cong-bo/cong-bo` | PĐT, GV (chỉ lớp mình), Lãnh đạo | Danh sách bảng điểm đã công bố (bàn giao tra cứu) |
-| **TRA-02** | `GET /api/duyet-cong-bo/sinh-vien/ket-qua` | `SINH_VIEN` | Sinh viên tra cứu điểm **đã công bố** của chính mình (ẩn bản chưa công bố) |
-| **TRA-03** | `GET /api/duyet-cong-bo/thong-ke` | PĐT, GV (chỉ lớp mình), Lãnh đạo | Thống kê điểm theo lớp, học kỳ (khớp `ClassRosterStore`; chỉ tính tỷ lệ đạt khi có `passThreshold`) |
+| **TRA-01** | `APPROVAL_QUEUE` | PĐT, GV (lớp mình), Lãnh đạo | Hàng chờ bảng điểm theo trạng thái (`ALL`, `CHO_DUYET`, `DA_DUYET`, `DA_CONG_BO`, `TRA_LAI`) |
+| **TRA-01** | `APPROVAL_DETAIL` | PĐT, GV (lớp mình), Lãnh đạo | Chi tiết phiên bản bảng điểm (thành phần, điểm từng SV, lịch sử) |
+| **TRA-01** | `APPROVAL_SUBMIT` | `GIANG_VIEN_HUONG_DAN` (lớp phụ trách) | Gửi bảng điểm chờ duyệt / gửi lại phiên bản mới |
+| **TRA-01** | `APPROVAL_APPROVE` | Chỉ `NHAN_VIEN_DAO_TAO`, `PHO_PHONG_DAO_TAO` | Duyệt bảng điểm `CHO_DUYET -> DA_DUYET` |
+| **TRA-01** | `APPROVAL_RETURN` | Chỉ `NHAN_VIEN_DAO_TAO`, `PHO_PHONG_DAO_TAO` | Trả lại bảng điểm `CHO_DUYET -> TRA_LAI` (bắt buộc `reason`) |
+| **TRA-02** | `APPROVAL_PUBLISH` | Chỉ `NHAN_VIEN_DAO_TAO`, `PHO_PHONG_DAO_TAO` | Công bố `DA_DUYET -> DA_CONG_BO`, bảo toàn phiên bản và lịch sử |
+| **TRA-02** | `APPROVAL_HISTORY` / `APPROVAL_CLASS_HISTORY` | PĐT, GV (lớp mình), Lãnh đạo | Lịch sử thao tác theo phiên bản / toàn lớp |
+| **TRA-02** | `APPROVAL_PUBLISHED` | PĐT, GV (lớp mình), Lãnh đạo | Danh sách bản công bố |
+| **TRA-02** | `APPROVAL_STUDENT_GRADES` | `SINH_VIEN` | Sinh viên tra cứu điểm đã công bố của riêng mình |
+| **TRA-03** | `APPROVAL_STATS` | PĐT, GV (lớp mình), Lãnh đạo | Thống kê lớp & học kỳ khớp `ClassRosterStore`; chỉ tính tỷ lệ đạt khi có `passThreshold` |
 
-## 3. Cách chạy và kiểm thử
-
-```bash
-# Chạy kiểm thử riêng phân hệ Duyệt & Công bố
-./gradlew :server:duyetCongBoSmoke
-
-# Chạy máy chủ demo và mở giao diện
-./gradlew :server:bootRun
-# Truy cập http://localhost:8080/duyetcongbo/index.html
-```
-
-Tài khoản mẫu (mật khẩu `Demo@12345`):
-- Phòng Đào tạo (duyệt / trả lại / công bố / thống kê): `demo_pdt`
-- Giảng viên (gửi duyệt / sửa gửi lại lớp phụ trách): `demo_gv` (`CS101-2026-01`), `demo_gv2` (`CS101-2026-02`)
-- Sinh viên (tra cứu kết quả đã công bố): `demo01`, `demo03`
+## 3. Chạy và kiểm thử
+- Khởi động Server trung tâm: `./gradlew :server:run` (hoặc `run-server.bat`)
+- Khởi động Client Desktop: `./gradlew :client:run` (hoặc `run-client.bat`)
+- Chạy kiểm thử tự động qua TCP Socket: `./gradlew :server:socketSmoke`

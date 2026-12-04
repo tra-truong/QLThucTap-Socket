@@ -1,7 +1,7 @@
 package vn.quanlythuctap.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import vn.quanlythuctap.api.InternshipRemote.Session;
+import vn.quanlythuctap.api.AppTypes.Session;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;

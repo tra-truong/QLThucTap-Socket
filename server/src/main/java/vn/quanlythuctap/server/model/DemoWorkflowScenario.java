@@ -3,7 +3,7 @@ package vn.quanlythuctap.server.model;
 import java.time.LocalDate;
 import java.util.List;
 import vn.quanlythuctap.api.DocumentTypes.Draft;
-import vn.quanlythuctap.api.InternshipRemote.Session;
+import vn.quanlythuctap.api.AppTypes.Session;
 
 /** Standalone demo fixtures execute the same guarded transitions as the web workflow. */
 public final class DemoWorkflowScenario {

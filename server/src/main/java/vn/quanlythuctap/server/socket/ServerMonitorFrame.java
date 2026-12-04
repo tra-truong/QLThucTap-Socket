@@ -30,7 +30,7 @@ public final class ServerMonitorFrame extends JFrame {
         @Override public boolean isCellEditable(int r, int c) { return false; }
     };
     private final DefaultTableModel packetModel = new DefaultTableModel(
-            new String[]{"Thời gian", "Client", "Loại gói tin", "Lệnh", "Chi tiết / Tên file", "Kích thước (B)", "Kết quả", "Xử lý (ms)"}, 0) {
+            new String[]{"Thời gian", "ReqID", "Client", "Loại gói tin", "Lệnh", "Chi tiết / Tên file", "Kích thước (B)", "Kết quả", "Xử lý (ms)"}, 0) {
         @Override public boolean isCellEditable(int r, int c) { return false; }
     };
 
@@ -198,7 +198,7 @@ public final class ServerMonitorFrame extends JFrame {
     private void appendPacket(PacketLog log) {
         if (packetModel.getRowCount() > 1500) packetModel.removeRow(0);
         packetModel.addRow(new Object[]{
-                log.time(), "#" + log.clientId() + " " + log.remoteEndpoint(), log.packetType(),
+                log.time(), log.requestId(), "#" + log.clientId() + " " + log.remoteEndpoint(), log.packetType(),
                 log.command(), log.detail(), log.sizeBytes(), log.status(), log.elapsedMs()
         });
         updateStats();

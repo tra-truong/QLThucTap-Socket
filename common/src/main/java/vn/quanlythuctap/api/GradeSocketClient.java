@@ -1,74 +1,102 @@
 package vn.quanlythuctap.api;
 
-import java.io.*;
-import java.net.*;
-import java.nio.charset.StandardCharsets;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
-import vn.quanlythuctap.api.GradeTypes.*;
-import vn.quanlythuctap.api.InternshipRemote.*;
+import java.util.Map;
+import vn.quanlythuctap.api.AppTypes.Session;
+import vn.quanlythuctap.api.GradeTypes.Group;
+import vn.quanlythuctap.api.GradeTypes.View;
 
-/** One bounded TCP request per connection. No RMI registry and no HTTP. */
+/**
+ * Client phân hệ Nhập điểm (HAI-01..03) kết nối trực tiếp vào TCP Socket Server trung tâm qua AppSocketClient.
+ * Không dùng cổng riêng, không dùng Java ObjectInputStream, không dùng HTTP/RMI.
+ */
 public final class GradeSocketClient {
     private final String host;
     private final int port;
-    public GradeSocketClient(String host, int port) { this.host = host; this.port = port; }
-    public Object request(String action, String token, String... fields) throws IOException, BusinessException {
-        try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(host, port), 5000);
-            socket.setSoTimeout(15000);
-            DataOutputStream out = new DataOutputStream(socket.getOutputStream());
-            out.writeInt(0x48414931); // HAI1 protocol version
-            write(out, action); write(out, token == null ? "" : token);
-            out.writeInt(fields.length);
-            for (String value : fields) write(out, value == null ? "" : value);
-            out.flush();
-            try (ObjectInputStream in = new ObjectInputStream(socket.getInputStream())) {
-                in.setObjectInputFilter(info -> {
-                    if (info.depth() > 24 || info.references() > 100000 || info.streamBytes() > 16000000
-                            || info.arrayLength() > 100000) return ObjectInputFilter.Status.REJECTED;
-                    Class<?> type = info.serialClass();
-                    if (type == null) return ObjectInputFilter.Status.UNDECIDED;
-                    while (type.isArray()) type = type.getComponentType();
-                    String name = type.getName();
-                    return type.isPrimitive() || name.startsWith("vn.quanlythuctap.api.GradeTypes$")
-                            || name.startsWith("vn.quanlythuctap.api.InternshipRemote$")
-                            || name.startsWith("java.math.") || name.startsWith("java.lang.") || name.startsWith("java.util.")
-                            ? ObjectInputFilter.Status.ALLOWED : ObjectInputFilter.Status.REJECTED;
-                });
-                Object value = in.readObject();
-                if (!(value instanceof Reply reply)) throw new IOException("Phản hồi Socket không hợp lệ.");
-                if (!reply.success()) throw new BusinessException(reply.message());
-                return reply.data();
-            } catch (ClassNotFoundException e) { throw new IOException("Không đọc được phản hồi Socket.", e); }
+
+    public GradeSocketClient(String host, int port) {
+        this.host = host;
+        this.port = port;
+    }
+
+    private JsonNode invoke(String command, String token, Object payload) throws IOException, BusinessException {
+        try (AppSocketClient client = new AppSocketClient(host, port)) {
+            if (token != null && !token.isBlank()) client.setToken(token);
+            return client.call(command, payload);
+        } catch (SocketClientException ex) {
+            throw new BusinessException(ex.getMessage());
         }
     }
-    private static void write(DataOutputStream out, String value) throws IOException {
-        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length > 200000) throw new IOException("Nội dung gửi quá lớn.");
-        out.writeInt(bytes.length); out.write(bytes);
+
+    public Object request(String action, String token, String... fields) throws IOException, BusinessException {
+        if ("VIEW".equals(action)) {
+            if (fields.length != 1) throw new BusinessException("Thiếu hoặc thừa trường dữ liệu.");
+            return view(token, parseId(fields[0]));
+        }
+        return invoke(action == null ? "" : action, token, Map.of());
     }
+
+    private static long parseId(String raw) throws BusinessException {
+        try { return Long.parseLong(raw); }
+        catch (Exception e) { throw new BusinessException("Mã số không hợp lệ."); }
+    }
+
     public Session login(String username, char[] password) throws IOException, BusinessException {
-        try { return (Session) request("LOGIN", "", username, new String(password)); }
-        finally { java.util.Arrays.fill(password, '\0'); }
+        try {
+            JsonNode auth = invoke("AUTH_LOGIN", "", Map.of("username", username == null ? "" : username,
+                    "password", password == null ? "" : new String(password)));
+            String role = auth.path("role").asText();
+            return new Session(auth.path("token").asText(), auth.path("accountId").asLong(),
+                    auth.path("name").asText(), role, "SINH_VIEN".equals(role), "TRUONG_KHOA".equals(role));
+        } finally {
+            if (password != null) Arrays.fill(password, '\0');
+        }
     }
-    public void logout(String token) throws IOException, BusinessException { request("LOGOUT", token); }
-    @SuppressWarnings("unchecked")
+
+    public void logout(String token) throws IOException, BusinessException {
+        invoke("AUTH_LOGOUT", token, Map.of());
+    }
+
     public List<Group> groups(String token) throws IOException, BusinessException {
-        return (List<Group>) request("GROUPS", token);
+        JsonNode node = invoke("HAI_GROUPS", token, Map.of());
+        return SocketProtocol.JSON.convertValue(node, new TypeReference<List<Group>>() {});
     }
+
     public View view(String token, long round) throws IOException, BusinessException {
-        return (View) request("VIEW", token, "" + round);
+        JsonNode node = invoke("HAI_VIEW", token, Map.of("roundId", round));
+        return SocketProtocol.JSON.treeToValue(node, View.class);
     }
+
     public View configure(String token, long round, long revision, String json) throws IOException, BusinessException {
-        return (View) request("CONFIGURE", token, "" + round, "" + revision, json);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("roundId", round);
+        body.put("revision", revision);
+        body.put("componentsJson", json == null ? "" : json);
+        JsonNode node = invoke("HAI_CONFIGURE", token, body);
+        return SocketProtocol.JSON.treeToValue(node, View.class);
     }
+
     public View save(String token, long round, long revision, String json) throws IOException, BusinessException {
-        return (View) request("SAVE", token, "" + round, "" + revision, json);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("roundId", round);
+        body.put("revision", revision);
+        body.put("rowsJson", json == null ? "" : json);
+        JsonNode node = invoke("HAI_SAVE", token, body);
+        return SocketProtocol.JSON.treeToValue(node, View.class);
     }
+
     public View preview(String token, long round) throws IOException, BusinessException {
-        return (View) request("PREVIEW", token, "" + round);
+        JsonNode node = invoke("HAI_PREVIEW", token, Map.of("roundId", round));
+        return SocketProtocol.JSON.treeToValue(node, View.class);
     }
+
     public View submit(String token, long round, long revision) throws IOException, BusinessException {
-        return (View) request("SUBMIT", token, "" + round, "" + revision);
+        JsonNode node = invoke("HAI_SUBMIT", token, Map.of("roundId", round, "revision", revision));
+        return SocketProtocol.JSON.treeToValue(node, View.class);
     }
 }

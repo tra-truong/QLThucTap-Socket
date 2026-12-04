@@ -10,7 +10,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import vn.quanlythuctap.api.AppSocketClient;
-import vn.quanlythuctap.api.InternshipRemote.Session;
+import vn.quanlythuctap.api.AppTypes.Session;
 
 /**
  * Các màn hình Văn bản (VB), Theo dõi & Đánh giá (TD), Điều hành BGH (F8),
@@ -486,12 +486,14 @@ public final class ModulePanels {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
         JButton openCatalog = new JButton("Mở Danh mục Học kỳ / Học phần / Khoa (CUO-01)");
         JButton openClasses = new JButton("Mở Lớp học phần & Danh sách SV (CUO-02 / CUO-03)");
+        JButton openGrades = new JButton("Mở Bảng nhập điểm (HAI-01..03)");
         JButton reloadUnits = new JButton("Tải Đơn vị & Tài khoản");
-        bar.add(openCatalog); bar.add(openClasses); bar.add(reloadUnits);
+        bar.add(openCatalog); bar.add(openClasses); bar.add(openGrades); bar.add(reloadUnits);
 
         SocketCatalogBridge bridge = new SocketCatalogBridge(client);
         openCatalog.addActionListener(e -> new AcademicCatalogWindow(owner, bridge, session).setVisible(true));
         openClasses.addActionListener(e -> new CourseClassWindow(owner, bridge, session).setVisible(true));
+        openGrades.addActionListener(e -> new GradeClientMain(client.host(), client.port()).setVisible(true));
 
         DefaultTableModel m = UiHelpers.readOnlyModel("ID", "Mã / Tài khoản", "Tên / Họ tên", "Loại / Vai trò", "Trạng thái");
         JTable t = UiHelpers.styledTable(m);

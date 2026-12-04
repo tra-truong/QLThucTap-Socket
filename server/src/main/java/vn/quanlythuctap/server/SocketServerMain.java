@@ -38,8 +38,8 @@ public final class SocketServerMain {
             try (UnifiedSocketServer server = new UnifiedSocketServer(host, port, ctx, new UnifiedSocketServer.ServerListener() {
                 @Override public void onServerLog(String line) { System.out.println("[SERVER] " + line); }
                 @Override public void onPacket(UnifiedSocketServer.PacketLog log) {
-                    System.out.printf("[%s] #%d %s | %s | %s | %s | %d B | %s (%d ms)%n",
-                            log.time(), log.clientId(), log.remoteEndpoint(), log.packetType(),
+                    System.out.printf("[%s] [%s] #%d %s | %s | %s | %s | %d B | %s (%d ms)%n",
+                            log.time(), log.requestId(), log.clientId(), log.remoteEndpoint(), log.packetType(),
                             log.command(), log.detail(), log.sizeBytes(), log.status(), log.elapsedMs());
                 }
             })) {

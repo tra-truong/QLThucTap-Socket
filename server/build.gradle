@@ -4,6 +4,7 @@ dependencies {
     implementation 'org.mindrot:jbcrypt:0.4'
     runtimeOnly 'com.mysql:mysql-connector-j:9.5.0'
 }
+// Một điểm khởi chạy TCP Socket Server trung tâm duy nhất cho toàn bộ hệ thống.
 application { mainClass = 'vn.quanlythuctap.server.SocketServerMain' }
 
 tasks.register('socketSmoke', JavaExec) {
@@ -13,29 +14,12 @@ tasks.register('socketSmoke', JavaExec) {
     args (project.findProperty('smokeMode') ?: 'demo')
 }
 
-tasks.register('passwordTool', JavaExec) {
-    dependsOn classes
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.model.PasswordTool'
-}
-
-// Standalone TCP entry points for VB-01, VB-02 and VB-03.
-tasks.register('vanbanServer', JavaExec) {
-    dependsOn classes
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.DocumentServerMain'
-}
 tasks.register('vanbanSmoke', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'vn.quanlythuctap.server.DocumentSocketSmoke'
 }
 
-tasks.register('nhapDiemServer', JavaExec) {
-    dependsOn classes
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'vn.quanlythuctap.server.GradeServerMain'
-}
 tasks.register('nhapDiemSmoke', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
@@ -46,4 +30,10 @@ tasks.register('trackingPolicySmoke', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'vn.quanlythuctap.server.theodoi.TrackingPolicySmoke'
+}
+
+tasks.register('passwordTool', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'vn.quanlythuctap.server.model.PasswordTool'
 }

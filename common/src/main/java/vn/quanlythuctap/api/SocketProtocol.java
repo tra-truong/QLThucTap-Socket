@@ -11,11 +11,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Giao thức khung gói tin TCP Socket thuần (không dùng HTTP/HTTPS/REST/Web).
- * Hỗ trợ đầy đủ cả gói tin chuỗi (JSON) và gói tin tệp nhị phân (upload / download).
+ * Giao thức khung gói tin TCP Socket thuần thống nhất (QLTT v2 có requestId).
+ * Hỗ trợ đầy đủ gói tin chuỗi (JSON) và gói tin tệp nhị phân hai chiều (upload / download).
+ * Tuyệt đối không sử dụng HTTP/HTTPS, REST API hay RMI.
  */
 public final class SocketProtocol {
-    public static final int MAGIC = 0x514C5454; // "QLTT"
+    public static final int MAGIC = 0x514C5432; // "QLT2" (có requestId)
 
     public static final byte REQ_TEXT = 1;
     public static final byte REQ_FILE_UPLOAD = 2;
@@ -25,6 +26,10 @@ public final class SocketProtocol {
     public static final byte RES_TEXT = 1;
     public static final byte RES_FILE = 2;
 
+    public static final int MAX_REQUEST_ID_BYTES = 64;
+    public static final int MAX_COMMAND_BYTES = 128;
+    public static final int MAX_TOKEN_BYTES = 256;
+    public static final int MAX_FILENAME_BYTES = 512;
     public static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
     public static final int MAX_FILE_BYTES = 12 * 1024 * 1024;
 
@@ -35,6 +40,7 @@ public final class SocketProtocol {
 
     public record RequestPacket(
             byte type,
+            String requestId,
             String command,
             String token,
             String payloadJson,
@@ -54,6 +60,7 @@ public final class SocketProtocol {
 
     public record ResponsePacket(
             byte type,
+            String requestId,
             boolean ok,
             int code,
             String message,
@@ -64,19 +71,21 @@ public final class SocketProtocol {
 
     private SocketProtocol() {}
 
-    public static void writeRequest(DataOutputStream out, byte type, String command, String token,
-                                    String payloadJson, String fileName, byte[] fileBytes) throws IOException {
+    public static void writeRequest(DataOutputStream out, byte type, String requestId, String command,
+                                    String token, String payloadJson, String fileName, byte[] fileBytes)
+            throws IOException {
         out.writeInt(MAGIC);
         out.writeByte(type);
         if (type == REQ_BYE) {
             out.flush();
             return;
         }
-        writeString(out, command == null ? "" : command, 128);
-        writeString(out, token == null ? "" : token, 256);
+        writeString(out, requestId == null ? "" : requestId, MAX_REQUEST_ID_BYTES);
+        writeString(out, command == null ? "" : command, MAX_COMMAND_BYTES);
+        writeString(out, token == null ? "" : token, MAX_TOKEN_BYTES);
         writeString(out, payloadJson == null ? "{}" : payloadJson, MAX_TEXT_BYTES);
         if (type == REQ_FILE_UPLOAD) {
-            writeString(out, fileName == null ? "file.bin" : fileName, 512);
+            writeString(out, fileName == null ? "file.bin" : fileName, MAX_FILENAME_BYTES);
             byte[] bytes = fileBytes == null ? new byte[0] : fileBytes;
             if (bytes.length > MAX_FILE_BYTES) {
                 throw new IOException("Tệp vượt quá giới hạn " + (MAX_FILE_BYTES / (1024 * 1024)) + " MB.");
@@ -95,20 +104,21 @@ public final class SocketProtocol {
             return null;
         }
         if (magic != MAGIC) {
-            throw new IOException("Sai chữ ký gói tin TCP (mong đợi QLTT).");
+            throw new IOException("Sai chữ ký gói tin TCP (mong đợi QLT2).");
         }
         byte type = in.readByte();
         if (type == REQ_BYE) {
-            return new RequestPacket(REQ_BYE, "BYE", "", "", "", null, 5);
+            return new RequestPacket(REQ_BYE, "", "BYE", "", "", "", null, 5);
         }
-        String command = readString(in, 128);
-        String token = readString(in, 256);
+        String requestId = readString(in, MAX_REQUEST_ID_BYTES);
+        String command = readString(in, MAX_COMMAND_BYTES);
+        String token = readString(in, MAX_TOKEN_BYTES);
         String payloadJson = readString(in, MAX_TEXT_BYTES);
         String fileName = "";
         byte[] fileBytes = null;
-        long total = 5L + byteLen(command) + byteLen(token) + byteLen(payloadJson);
+        long total = 5L + byteLen(requestId) + byteLen(command) + byteLen(token) + byteLen(payloadJson);
         if (type == REQ_FILE_UPLOAD) {
-            fileName = readString(in, 512);
+            fileName = readString(in, MAX_FILENAME_BYTES);
             int fileLen = in.readInt();
             if (fileLen < 0 || fileLen > MAX_FILE_BYTES) {
                 throw new IOException("Kích thước tệp không hợp lệ (" + fileLen + " bytes).");
@@ -121,13 +131,14 @@ public final class SocketProtocol {
         } else if (type != REQ_TEXT && type != REQ_FILE_DOWNLOAD) {
             throw new IOException("Loại gói tin TCP không hợp lệ: " + type);
         }
-        return new RequestPacket(type, command, token, payloadJson, fileName, fileBytes, total);
+        return new RequestPacket(type, requestId, command, token, payloadJson, fileName, fileBytes, total);
     }
 
-    public static void writeTextResponse(DataOutputStream out, boolean ok, int code,
+    public static void writeTextResponse(DataOutputStream out, String requestId, boolean ok, int code,
                                          String message, String dataJson) throws IOException {
         out.writeInt(MAGIC);
         out.writeByte(RES_TEXT);
+        writeString(out, requestId == null ? "" : requestId, MAX_REQUEST_ID_BYTES);
         out.writeBoolean(ok);
         out.writeInt(code);
         writeString(out, message == null ? "" : message, 8192);
@@ -135,14 +146,16 @@ public final class SocketProtocol {
         out.flush();
     }
 
-    public static void writeFileResponse(DataOutputStream out, boolean ok, int code, String message,
-                                         String fileName, String contentType, byte[] fileBytes) throws IOException {
+    public static void writeFileResponse(DataOutputStream out, String requestId, boolean ok, int code,
+                                         String message, String fileName, String contentType, byte[] fileBytes)
+            throws IOException {
         out.writeInt(MAGIC);
         out.writeByte(RES_FILE);
+        writeString(out, requestId == null ? "" : requestId, MAX_REQUEST_ID_BYTES);
         out.writeBoolean(ok);
         out.writeInt(code);
         writeString(out, message == null ? "" : message, 8192);
-        writeString(out, fileName == null ? "download.bin" : fileName, 512);
+        writeString(out, fileName == null ? "download.bin" : fileName, MAX_FILENAME_BYTES);
         writeString(out, contentType == null ? "application/octet-stream" : contentType, 256);
         byte[] bytes = fileBytes == null ? new byte[0] : fileBytes;
         if (bytes.length > MAX_FILE_BYTES) {
@@ -156,18 +169,19 @@ public final class SocketProtocol {
     public static ResponsePacket readResponse(DataInputStream in) throws IOException {
         int magic = in.readInt();
         if (magic != MAGIC) {
-            throw new IOException("Phản hồi TCP không đúng định dạng giao thức QLTT.");
+            throw new IOException("Phản hồi TCP không đúng định dạng giao thức QLT2.");
         }
         byte type = in.readByte();
+        String requestId = readString(in, MAX_REQUEST_ID_BYTES);
         boolean ok = in.readBoolean();
         int code = in.readInt();
         String message = readString(in, 8192);
         if (type == RES_TEXT) {
             String dataJson = readString(in, MAX_TEXT_BYTES);
-            return new ResponsePacket(RES_TEXT, ok, code, message, dataJson, "", "", null);
+            return new ResponsePacket(RES_TEXT, requestId, ok, code, message, dataJson, "", "", null);
         }
         if (type == RES_FILE) {
-            String fileName = readString(in, 512);
+            String fileName = readString(in, MAX_FILENAME_BYTES);
             String contentType = readString(in, 256);
             int fileLen = in.readInt();
             if (fileLen < 0 || fileLen > MAX_FILE_BYTES) {
@@ -177,7 +191,7 @@ public final class SocketProtocol {
             if (bytes.length != fileLen) {
                 throw new EOFException("Tệp tải về bị ngắt giữa chừng.");
             }
-            return new ResponsePacket(RES_FILE, ok, code, message, "", fileName, contentType, bytes);
+            return new ResponsePacket(RES_FILE, requestId, ok, code, message, "", fileName, contentType, bytes);
         }
         throw new IOException("Loại gói tin phản hồi không hợp lệ: " + type);
     }

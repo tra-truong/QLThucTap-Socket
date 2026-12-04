@@ -22,23 +22,24 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
+import vn.quanlythuctap.api.AppTypes.Session;
 import vn.quanlythuctap.api.BusinessException;
 import vn.quanlythuctap.api.ConflictException;
-import vn.quanlythuctap.api.InternshipRemote.Session;
 import vn.quanlythuctap.api.SocketClientException;
 import vn.quanlythuctap.api.SocketProtocol;
 import vn.quanlythuctap.api.SocketProtocol.RequestPacket;
 import vn.quanlythuctap.server.socket.SocketDispatcher.DispatchResult;
 
 /**
- * TCP Socket Server độc lập (Standalone) tiếp nhận kết nối từ nhiều Client,
- * nhận gói tin chuỗi (JSON) hoặc gói tin tệp nhị phân, xử lý nghiệp vụ và trả kết quả qua TCP Socket.
+ * TCP Socket Server trung tâm duy nhất (Standalone).
+ * Tiếp nhận kết nối đồng thời từ nhiều Client qua java.net.ServerSocket / Socket,
+ * xử lý gói tin chuỗi (JSON) và gói tin tệp nhị phân kèm requestId rồi trả kết quả về Client.
  */
 public final class UnifiedSocketServer implements AutoCloseable {
     public record ClientInfo(long clientId, String remoteEndpoint, String connectedAt,
                              String userName, String role, long packetCount) {}
 
-    public record PacketLog(String time, long clientId, String remoteEndpoint, String packetType,
+    public record PacketLog(String time, String requestId, long clientId, String remoteEndpoint, String packetType,
                             String command, String detail, long sizeBytes, String status, long elapsedMs) {}
 
     public interface ServerListener {
@@ -79,7 +80,7 @@ public final class UnifiedSocketServer implements AutoCloseable {
         this.acceptor = new Thread(this::acceptLoop, "qltt-tcp-acceptor");
         this.acceptor.setDaemon(true);
         this.acceptor.start();
-        this.listener.onServerLog("TCP Socket Server đang lắng nghe tại " + this.bindHost + ":" + port()
+        this.listener.onServerLog("TCP Socket Server trung tâm đang lắng nghe tại " + this.bindHost + ":" + port()
                 + " | IP máy chủ: " + String.join(", ", detectLocalIpv4Addresses())
                 + " | Chế độ: " + context.mode);
     }
@@ -120,13 +121,13 @@ public final class UnifiedSocketServer implements AutoCloseable {
             try {
                 Socket socket = serverSocket.accept();
                 socket.setTcpNoDelay(true);
-                socket.setSoTimeout(300_000); // 5 min idle timeout for persistent clients
+                socket.setSoTimeout(300_000);
                 long id = clientIdGen.getAndIncrement();
                 String endpoint = socket.getInetAddress().getHostAddress() + ":" + socket.getPort();
                 activeSockets.put(id, socket);
                 clientRegistry.put(id, new ClientInfo(id, endpoint, now(), "Chưa đăng nhập", "—", 0));
                 notifyClients();
-                listener.onPacket(new PacketLog(now(), id, endpoint, "KET_NOI", "CONNECT",
+                listener.onPacket(new PacketLog(now(), "—", id, endpoint, "KET_NOI", "CONNECT",
                         "Client mở kết nối TCP Socket", 0, "CONNECTED", 0));
                 workers.execute(() -> handleClient(id, endpoint, socket));
             } catch (IOException e) {
@@ -150,10 +151,11 @@ public final class UnifiedSocketServer implements AutoCloseable {
                 }
                 if (req == null) break;
                 if (req.type() == SocketProtocol.REQ_BYE) {
-                    listener.onPacket(new PacketLog(now(), clientId, endpoint, "DONG_KET_NOI", "BYE",
+                    listener.onPacket(new PacketLog(now(), "—", clientId, endpoint, "DONG_KET_NOI", "BYE",
                             "Client chủ động đóng phiên TCP", req.totalBytes(), "CLOSED", 0));
                     break;
                 }
+                String reqId = req.requestId() == null ? "" : req.requestId();
                 long startNs = System.nanoTime();
                 boolean isFileReq = req.type() == SocketProtocol.REQ_FILE_UPLOAD
                         || req.type() == SocketProtocol.REQ_FILE_DOWNLOAD;
@@ -170,14 +172,14 @@ public final class UnifiedSocketServer implements AutoCloseable {
                     updateClientSession(clientId, res.authenticatedSession(), "AUTH_LOGOUT".equals(req.command()));
                     if (res.isFile()) {
                         var f = res.file();
-                        SocketProtocol.writeFileResponse(out, true, 0, "OK", f.fileName(), f.contentType(), f.bytes());
-                        listener.onPacket(new PacketLog(now(), clientId, endpoint, req.typeName(), req.command(),
+                        SocketProtocol.writeFileResponse(out, reqId, true, 0, "OK", f.fileName(), f.contentType(), f.bytes());
+                        listener.onPacket(new PacketLog(now(), reqId, clientId, endpoint, req.typeName(), req.command(),
                                 "Trả file: " + f.fileName() + " (" + f.bytes().length + " B)",
                                 req.totalBytes() + f.bytes().length, "OK", elapsedMs));
                     } else {
                         String dataJson = SocketProtocol.JSON.writeValueAsString(res.data());
-                        SocketProtocol.writeTextResponse(out, true, 0, "OK", dataJson);
-                        listener.onPacket(new PacketLog(now(), clientId, endpoint, req.typeName(), req.command(),
+                        SocketProtocol.writeTextResponse(out, reqId, true, 0, "OK", dataJson);
+                        listener.onPacket(new PacketLog(now(), reqId, clientId, endpoint, req.typeName(), req.command(),
                                 detail, req.totalBytes() + dataJson.length(), "OK", elapsedMs));
                     }
                 } catch (Exception ex) {
@@ -185,12 +187,12 @@ public final class UnifiedSocketServer implements AutoCloseable {
                     int code = mapErrorCode(ex);
                     String msg = mapErrorMessage(ex);
                     if (req.type() == SocketProtocol.REQ_FILE_DOWNLOAD) {
-                        SocketProtocol.writeFileResponse(out, false, code, msg, "", "", new byte[0]);
+                        SocketProtocol.writeFileResponse(out, reqId, false, code, msg, "", "", new byte[0]);
                     } else {
-                        SocketProtocol.writeTextResponse(out, false, code, msg, "null");
+                        SocketProtocol.writeTextResponse(out, reqId, false, code, msg, "null");
                     }
                     incrementPacketCount(clientId);
-                    listener.onPacket(new PacketLog(now(), clientId, endpoint, req.typeName(), req.command(),
+                    listener.onPacket(new PacketLog(now(), reqId, clientId, endpoint, req.typeName(), req.command(),
                             detail + " -> " + msg, req.totalBytes(), "ERR " + code, elapsedMs));
                 }
             }
@@ -200,7 +202,7 @@ public final class UnifiedSocketServer implements AutoCloseable {
             activeSockets.remove(clientId);
             clientRegistry.remove(clientId);
             notifyClients();
-            listener.onPacket(new PacketLog(now(), clientId, endpoint, "NGAT_KET_NOI", "DISCONNECT",
+            listener.onPacket(new PacketLog(now(), "—", clientId, endpoint, "NGAT_KET_NOI", "DISCONNECT",
                     "Đóng kết nối TCP Socket", 0, "DISCONNECTED", 0));
         }
     }
@@ -220,9 +222,7 @@ public final class UnifiedSocketServer implements AutoCloseable {
         notifyClients();
     }
 
-    private void notifyClients() {
-        listener.onClientsChanged(activeClients());
-    }
+    private void notifyClients() { listener.onClientsChanged(activeClients()); }
 
     private static int mapErrorCode(Throwable e) {
         if (e instanceof SocketClientException sce) return sce.code();

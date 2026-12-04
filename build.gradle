@@ -5,6 +5,11 @@ allprojects {
 }
 subprojects {
     apply plugin: 'java'
+    tasks.withType(Test).configureEach { t ->
+        if (t.hasProperty('failOnNoDiscoveredTests')) {
+            t.failOnNoDiscoveredTests = false
+        }
+    }
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
         options.release = 17

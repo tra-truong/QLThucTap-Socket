@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import vn.quanlythuctap.api.BusinessException;
 import vn.quanlythuctap.api.GradeTypes.*;
-import vn.quanlythuctap.api.InternshipRemote.Session;
+import vn.quanlythuctap.api.AppTypes.Session;
 import vn.quanlythuctap.server.model.WorkflowStore.DossierItem;
 
 /** HAI-01..03: teacher assessment hands off to company confirmation (F7 step 2). */

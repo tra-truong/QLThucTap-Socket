@@ -7,8 +7,9 @@ import java.util.*;
 import java.util.concurrent.*;
 import vn.quanlythuctap.api.*;
 import vn.quanlythuctap.api.DocumentTypes.*;
-import vn.quanlythuctap.api.InternshipRemote.Session;
-import vn.quanlythuctap.server.controller.InternshipController;
+import vn.quanlythuctap.api.AppTypes.Session;
+import vn.quanlythuctap.server.socket.ServerContext;
+import vn.quanlythuctap.server.socket.UnifiedSocketServer;
 import vn.quanlythuctap.server.model.*;
 
 /** Actual TCP integration test; no HTTP, RMI registry or external database required. */
@@ -19,7 +20,7 @@ public final class DocumentSocketSmoke {
         DemoWorkflowScenario.approve(store,1,11);
         ObjectMapper json = new ObjectMapper();
         DocumentRepository repository = store.documents();
-        try (DocumentSocketServer server = new DocumentSocketServer("127.0.0.1", 0, new InternshipController(store), new DocumentService(store, repository))) {
+        try (UnifiedSocketServer server = new UnifiedSocketServer("127.0.0.1", 0, ServerContext.withDemoStore(store), null)) {
             DocumentSocketClient client = new DocumentSocketClient("127.0.0.1", server.port());
             Session student = login(client, "demo01"), outsider = login(client, "demo03"), teacher = login(client, "demo_gv"), office = login(client, "demo_ctsv"), admin = login(client, "demo_admin"), clerk=login(client,"demo_giaovu"), head=login(client,"demo_truongkhoa"), adminOffice=login(client,"demo_hanhchinh");
             fail(() -> client.login("demo01", "wrong".toCharArray()), "Sai mật khẩu vẫn đăng nhập được");

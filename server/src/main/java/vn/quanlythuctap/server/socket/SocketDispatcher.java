@@ -13,8 +13,8 @@ import vn.quanlythuctap.api.BusinessException;
 import vn.quanlythuctap.api.ConflictException;
 import vn.quanlythuctap.api.DocumentTypes.Draft;
 import vn.quanlythuctap.api.DocumentTypes.Version;
-import vn.quanlythuctap.api.InternshipRemote.Round;
-import vn.quanlythuctap.api.InternshipRemote.Session;
+import vn.quanlythuctap.api.AppTypes.Round;
+import vn.quanlythuctap.api.AppTypes.Session;
 import vn.quanlythuctap.api.SocketClientException;
 import vn.quanlythuctap.api.SocketProtocol;
 import vn.quanlythuctap.api.SocketProtocol.RequestPacket;
@@ -676,6 +676,32 @@ public final class SocketDispatcher {
                 if ("GIANG_VIEN_HUONG_DAN".equals(s.role())) requireAssignedTeacher(s, cc);
                 else requireRole(s, PDT_ROLES);
                 yield ctx.courseGrades.history(classId);
+            }
+
+            // ==================== HAI GRADING (HAI-01..03 TÍCH HỢP SERVER TRUNG TÂM) ====================
+            case "HAI_GROUPS" -> ctx.haiGrades.groups(s);
+            case "HAI_VIEW" -> ctx.haiGrades.view(s, reqLong(p, "roundId"));
+            case "HAI_PREVIEW" -> ctx.haiGrades.preview(s, reqLong(p, "roundId"));
+            case "HAI_SUBMIT" -> ctx.haiGrades.submit(s, reqLong(p, "roundId"), reqLong(p, "revision"));
+            case "HAI_CONFIGURE" -> {
+                String raw = text(p, "componentsJson");
+                List<vn.quanlythuctap.api.GradeTypes.Component> comps;
+                try {
+                    comps = JSON.readValue(raw, new com.fasterxml.jackson.core.type.TypeReference<List<vn.quanlythuctap.api.GradeTypes.Component>>() {});
+                } catch (Exception ex) {
+                    throw bad("Dữ liệu cấu hình thành phần không đúng định dạng JSON.");
+                }
+                yield ctx.haiGrades.configure(s, reqLong(p, "roundId"), reqLong(p, "revision"), comps);
+            }
+            case "HAI_SAVE" -> {
+                String raw = text(p, "rowsJson");
+                List<vn.quanlythuctap.api.GradeTypes.DraftRow> rows;
+                try {
+                    rows = JSON.readValue(raw, new com.fasterxml.jackson.core.type.TypeReference<List<vn.quanlythuctap.api.GradeTypes.DraftRow>>() {});
+                } catch (Exception ex) {
+                    throw bad("Dữ liệu bảng điểm nháp không đúng định dạng JSON.");
+                }
+                yield ctx.haiGrades.save(s, reqLong(p, "roundId"), reqLong(p, "revision"), rows);
             }
 
             // ==================== GRADE APPROVAL & PUBLISHING (TRA-01..03) ====================

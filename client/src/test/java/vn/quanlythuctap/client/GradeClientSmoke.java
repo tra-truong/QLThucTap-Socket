@@ -8,8 +8,9 @@ import java.util.concurrent.*;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import vn.quanlythuctap.api.GradeTypes.View;
-import vn.quanlythuctap.server.GradeSocketServer;
-import vn.quanlythuctap.server.controller.InternshipController;
+import vn.quanlythuctap.server.socket.ServerContext;
+import vn.quanlythuctap.server.socket.UnifiedSocketServer;
+
 import vn.quanlythuctap.server.model.*;
 
 /** Swing component integration test against a real TCP listener and isolated demo data. */
@@ -22,7 +23,7 @@ public final class GradeClientSmoke {
             DemoWorkflowScenario.practicing(store,student,11);
         }
         GradeService service = new GradeService(store, new GradeRepository(new ObjectMapper(), null, null, null));
-        try (GradeSocketServer server = new GradeSocketServer("127.0.0.1", 0, new InternshipController(store), service)) {
+        try (UnifiedSocketServer server = new UnifiedSocketServer("127.0.0.1", 0, ServerContext.withDemoStore(store), null)) {
             Object app = edt(() -> {
                 Class<?> appType = Class.forName("vn.quanlythuctap.client.GradeClientMain");
                 var constructor = appType.getDeclaredConstructor(String.class, int.class); constructor.setAccessible(true);

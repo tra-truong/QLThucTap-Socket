@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.time.LocalDateTime;
 import vn.quanlythuctap.api.BusinessException;
-import vn.quanlythuctap.api.InternshipRemote.*;
+import vn.quanlythuctap.api.AppTypes.*;
 
 public final class MysqlStore implements WorkflowStore {
     private final WorkflowPipeline pipeline;

@@ -1,9 +1,9 @@
 package vn.quanlythuctap.server.model;
 
 import vn.quanlythuctap.api.BusinessException;
-import vn.quanlythuctap.api.InternshipRemote.Dossier;
-import vn.quanlythuctap.api.InternshipRemote.Organisation;
-import vn.quanlythuctap.api.InternshipRemote.Round;
+import vn.quanlythuctap.api.AppTypes.Dossier;
+import vn.quanlythuctap.api.AppTypes.Organisation;
+import vn.quanlythuctap.api.AppTypes.Round;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

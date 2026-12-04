@@ -25,7 +25,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
 import javax.swing.table.DefaultTableModel;
-import vn.quanlythuctap.api.InternshipRemote.Session;
+import vn.quanlythuctap.api.AppTypes.Session;
 
 final class AcademicCatalogWindow extends JDialog {
     private static final String ACTIVE = "HOAT_DONG";

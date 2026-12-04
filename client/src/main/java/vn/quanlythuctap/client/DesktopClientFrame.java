@@ -7,7 +7,7 @@ import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import vn.quanlythuctap.api.AppSocketClient;
-import vn.quanlythuctap.api.InternshipRemote.Session;
+import vn.quanlythuctap.api.AppTypes.Session;
 
 /**
  * Ứng dụng Desktop Client độc lập (Standalone Swing) giao tiếp 100% qua TCP Socket.
